@@ -1,0 +1,61 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Wear OS (Dev): Build & Launch",
+            "type": "android",
+            "request": "launch",
+            "preLaunchTask": "Gradle: Build Dev Debug APK",
+            "appSrcRoot": "${workspaceFolder}/app/src/main",
+            "apkFile": "${workspaceFolder}/app/build/outputs/apk/dev/debug/app-dev-debug.apk",
+            "adbSocket": "localhost:5037",
+            "autoStartADB": true,
+            "targetDevice": "${command:PickAndroidDevice}",
+            "staleBuild": "warn"
+        },
+        {
+            "name": "Wear OS (Prod): Build & Launch",
+            "type": "android",
+            "request": "launch",
+            "preLaunchTask": "Gradle: Build Prod Debug APK",
+            "appSrcRoot": "${workspaceFolder}/app/src/main",
+            "apkFile": "${workspaceFolder}/app/build/outputs/apk/prod/debug/app-prod-debug.apk",
+            "adbSocket": "localhost:5037",
+            "autoStartADB": true,
+            "targetDevice": "${command:PickAndroidDevice}",
+            "staleBuild": "warn"
+        },
+        {
+            "name": "Wear OS (Dev): Launch (No Rebuild)",
+            "type": "android",
+            "request": "launch",
+            "appSrcRoot": "${workspaceFolder}/app/src/main",
+            "apkFile": "${workspaceFolder}/app/build/outputs/apk/dev/debug/app-dev-debug.apk",
+            "adbSocket": "localhost:5037",
+            "autoStartADB": true,
+            "targetDevice": "${command:PickAndroidDevice}",
+            "staleBuild": "warn"
+        },
+        {
+            "name": "Wear OS (Prod): Launch (No Rebuild)",
+            "type": "android",
+            "request": "launch",
+            "appSrcRoot": "${workspaceFolder}/app/src/main",
+            "apkFile": "${workspaceFolder}/app/build/outputs/apk/prod/debug/app-prod-debug.apk",
+            "adbSocket": "localhost:5037",
+            "autoStartADB": true,
+            "targetDevice": "${command:PickAndroidDevice}",
+            "staleBuild": "warn"
+        },
+        {
+            "name": "Wear OS: Attach to Process",
+            "type": "android",
+            "request": "attach",
+            "appSrcRoot": "${workspaceFolder}/app/src/main",
+            "adbSocket": "localhost:5037",
+            "autoStartADB": true,
+            "targetDevice": "${command:PickAndroidDevice}",
+            "processId": "${command:PickAndroidProcess}"
+        }
+    ]
+}
