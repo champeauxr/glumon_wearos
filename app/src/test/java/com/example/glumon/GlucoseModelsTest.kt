@@ -57,10 +57,12 @@ class GlucoseModelsTest {
     @Test
     fun currentValueBecomesStaleAfter11MinutesWhileKeepingReadingsAndImage() {
         val receivedAt = 1_700_000_000_000L
+        val currentReadingTimestamp = receivedAt - 15_000L
         val readings = SampleGlucoseData.createReadings(nowMillis = receivedAt)
         val fakeImage = byteArrayOf(1, 2, 3, 4)
         val state = GlucoseWatchState(
             currentValueMgDl = 122,
+            currentTimestampMillis = currentReadingTimestamp,
             readings = readings,
             graphImageBytes = fakeImage,
             receivedAtMillis = receivedAt,
@@ -71,7 +73,9 @@ class GlucoseModelsTest {
         assertFalse(state.isCurrentValueStale(receivedAt))
         assertFalse(state.isCurrentValueStale(receivedAt + 5 * 60_000L))
         assertFalse(state.isCurrentValueStale(receivedAt + 11 * 60_000L - 1L))
-        assertEquals(122, state.displayedCurrentReading(receivedAt + 10 * 60_000L)?.valueMgDl)
+        val displayed = state.displayedCurrentReading(receivedAt + 10 * 60_000L)
+        assertEquals(122, displayed?.valueMgDl)
+        assertEquals(currentReadingTimestamp, displayed?.timestampMillis)
         assertEquals(60_000L, state.millisUntilStale(receivedAt + 10 * 60_000L))
 
         // Stale at and after 11 minutes: current value hides ("--"), image & past readings stay
@@ -100,6 +104,7 @@ class GlucoseModelsTest {
             val receivedAt = 1_700_000_500_000L
             val original = GlucoseWatchState(
                 currentValueMgDl = 145,
+                currentTimestampMillis = receivedAt - 12_000L,
                 readings = SampleGlucoseData.createReadings(nowMillis = receivedAt),
                 graphImageBytes = byteArrayOf(10, 20, 30, 40, 50),
                 receivedAtMillis = receivedAt,
@@ -230,6 +235,33 @@ class GlucoseModelsTest {
         assertNotEquals(
             GlumonTileSpec.resourcesVersionFor(first),
             GlumonTileSpec.resourcesVersionFor(second),
+        )
+    }
+
+    @Test
+    fun tileSpecFormatsAgeMinutesAndResolvesReferenceTimestamp() {
+        assertEquals("Just now", GlumonTileSpec.formatAgeMinutes(-5_000L))
+        assertEquals("Just now", GlumonTileSpec.formatAgeMinutes(59_999L))
+        assertEquals("1 min ago", GlumonTileSpec.formatAgeMinutes(60_000L))
+        assertEquals("3 min ago", GlumonTileSpec.formatAgeMinutes(3 * 60_000L + 45_000L))
+
+        assertNull(GlumonTileSpec.ageReferenceTimestampMillis(GlucoseWatchState()))
+
+        val readingTs = 1_700_000_000_000L
+        val stateWithCurrentTs = GlucoseWatchState(
+            currentValueMgDl = 120,
+            currentTimestampMillis = readingTs,
+            receivedAtMillis = readingTs + 5_000L,
+        )
+        assertEquals(readingTs, GlumonTileSpec.ageReferenceTimestampMillis(stateWithCurrentTs))
+
+        val stateFallbackToReceived = GlucoseWatchState(
+            currentValueMgDl = 120,
+            receivedAtMillis = readingTs + 5_000L,
+        )
+        assertEquals(
+            readingTs + 5_000L,
+            GlumonTileSpec.ageReferenceTimestampMillis(stateFallbackToReceived),
         )
     }
 }

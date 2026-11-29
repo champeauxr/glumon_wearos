@@ -216,6 +216,7 @@ fun GlumonWearApp(
                             CurrentReadingHeader(
                                 reading = displayedCurrentReading,
                                 unit = unit,
+                                is24Hour = is24Hour,
                                 heightDp = headerHeightDp,
                                 isAmbient = isAmbient,
                                 onToggleUnit = {
@@ -320,6 +321,7 @@ fun GlumonWearApp(
 private fun CurrentReadingHeader(
     reading: GlucoseReading?,
     unit: GlucoseUnit,
+    is24Hour: Boolean,
     heightDp: Float,
     isAmbient: Boolean,
     onToggleUnit: () -> Unit,
@@ -330,6 +332,7 @@ private fun CurrentReadingHeader(
         isAmbient -> Color(0xFFE2E8F0)
         else -> reading.rangeStatus.accentColor()
     }
+    val timeColor = if (isAmbient) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurface
     val valueFontSize = (heightDp * 0.78f).coerceIn(26f, 34f).sp
 
     Box(
@@ -341,7 +344,7 @@ private fun CurrentReadingHeader(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Text(
@@ -354,16 +357,31 @@ private fun CurrentReadingHeader(
                 ),
             )
             if (reading != null) {
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = unit.label,
-                    color = GlumonColors.TextSecondary,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Column(
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = unit.label,
+                        color = GlumonColors.TextSecondary,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                    )
+                    Text(
+                        text = reading.formattedTime(use24Hour = is24Hour),
+                        color = timeColor,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
+                }
             }
         }
     }
@@ -437,6 +455,7 @@ private fun GlumonWearAppPreview() {
     val previewAnchor = readings.first().timestampMillis
     val state = GlucoseWatchState(
         currentValueMgDl = readings.first().valueMgDl,
+        currentTimestampMillis = previewAnchor,
         readings = readings,
         receivedAtMillis = previewAnchor,
         sentTimestampMillis = previewAnchor,
@@ -457,6 +476,7 @@ private fun GlumonWearAppStalePreview() {
     val previewAnchor = readings.first().timestampMillis
     val state = GlucoseWatchState(
         currentValueMgDl = readings.first().valueMgDl,
+        currentTimestampMillis = previewAnchor,
         readings = readings,
         receivedAtMillis = previewAnchor,
         sentTimestampMillis = previewAnchor,

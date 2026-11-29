@@ -161,6 +161,13 @@ object GlucoseDataRepository {
             else -> null
         }
 
+        val currentTimestamp = when {
+            dataMap.containsKey(GlucoseDataContract.KEY_CURRENT_TIMESTAMP_MILLIS) ->
+                dataMap.getLong(GlucoseDataContract.KEY_CURRENT_TIMESTAMP_MILLIS)
+            readings.isNotEmpty() -> readings.first().timestampMillis
+            else -> null
+        }
+
         val asset = dataMap.getAsset(GlucoseDataContract.KEY_GRAPH_IMAGE)
         val imageBytes = if (asset != null) {
             loadAssetBytes(context, asset) ?: existing.graphImageBytes
@@ -178,6 +185,7 @@ object GlucoseDataRepository {
 
         val updated = GlucoseWatchState(
             currentValueMgDl = currentValue,
+            currentTimestampMillis = currentTimestamp,
             readings = readings,
             graphImageBytes = imageBytes,
             receivedAtMillis = receivedAtMillis,

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.wear.protolayout.ActionBuilders
 import androidx.wear.protolayout.ColorBuilders
@@ -13,6 +14,8 @@ import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
+import androidx.wear.protolayout.TypeBuilders
+import androidx.wear.protolayout.expression.DynamicBuilders
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
 import androidx.wear.tiles.TileService
@@ -26,6 +29,7 @@ import com.example.glumon.presentation.MainActivity
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.nio.ByteBuffer
+import java.time.Instant
 import kotlin.math.min
 
 data class TileEntrySpec(
@@ -49,6 +53,16 @@ object GlumonTileSpec {
             return NO_GRAPH_RESOURCES_VERSION
         }
         return "graph_${state.sentTimestampMillis ?: 0L}_${bytes.contentHashCode()}"
+    }
+
+    fun ageReferenceTimestampMillis(state: GlucoseWatchState): Long? =
+        state.currentTimestampMillis
+            ?: state.readings.firstOrNull()?.timestampMillis
+            ?: state.receivedAtMillis
+
+    fun formatAgeMinutes(ageMillis: Long): String {
+        val minutes = (ageMillis / 60_000L).coerceAtLeast(0L)
+        return if (minutes == 0L) "Just now" else "$minutes min ago"
     }
 
     fun timelineEntriesFor(state: GlucoseWatchState, nowMillis: Long): List<TileEntrySpec> {
@@ -88,6 +102,8 @@ class GlumonTileService : TileService() {
         val isRound = deviceParams.screenShape == DeviceParametersBuilders.SCREEN_SHAPE_ROUND
 
         val hasGraphImage = state.graphImageBytes?.isNotEmpty() == true
+        val is24Hour = DateFormat.is24HourFormat(applicationContext)
+        val ageReferenceTimestampMillis = GlumonTileSpec.ageReferenceTimestampMillis(state)
         val resourcesVersion = GlumonTileSpec.resourcesVersionFor(state)
         val entrySpecs = GlumonTileSpec.timelineEntriesFor(state, nowMillis)
 
@@ -98,6 +114,9 @@ class GlumonTileService : TileService() {
                     buildTileRoot(
                         reading = spec.reading,
                         hasGraphImage = hasGraphImage,
+                        ageReferenceTimestampMillis = ageReferenceTimestampMillis,
+                        nowMillis = nowMillis,
+                        is24Hour = is24Hour,
                         screenWidthDp = screenWidthDp,
                         screenHeightDp = screenHeightDp,
                         isRound = isRound,
@@ -159,6 +178,9 @@ class GlumonTileService : TileService() {
     private fun buildTileRoot(
         reading: GlucoseReading?,
         hasGraphImage: Boolean,
+        ageReferenceTimestampMillis: Long?,
+        nowMillis: Long,
+        is24Hour: Boolean,
         screenWidthDp: Float,
         screenHeightDp: Float,
         isRound: Boolean,
@@ -219,6 +241,7 @@ class GlumonTileService : TileService() {
 
         val headerElement = buildCurrentReadingHeader(
             reading = reading,
+            is24Hour = is24Hour,
             headerHeightDp = headerHeightDp,
         )
 
@@ -249,7 +272,7 @@ class GlumonTileService : TileService() {
             )
         }
 
-        val contentColumn = LayoutElementBuilders.Column.Builder()
+        val contentColumnBuilder = LayoutElementBuilders.Column.Builder()
             .setWidth(DimensionBuilders.expand())
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .setModifiers(
@@ -268,7 +291,23 @@ class GlumonTileService : TileService() {
                     .build()
             )
             .addContent(graphElement)
-            .build()
+
+        if (ageReferenceTimestampMillis != null) {
+            contentColumnBuilder
+                .addContent(
+                    LayoutElementBuilders.Spacer.Builder()
+                        .setHeight(DimensionBuilders.dp(10f))
+                        .build()
+                )
+                .addContent(
+                    buildReadingAgeText(
+                        readingTimestampMillis = ageReferenceTimestampMillis,
+                        nowMillis = nowMillis,
+                    )
+                )
+        }
+
+        val contentColumn = contentColumnBuilder.build()
 
         return LayoutElementBuilders.Box.Builder()
             .setWidth(DimensionBuilders.expand())
@@ -282,6 +321,7 @@ class GlumonTileService : TileService() {
 
     private fun buildCurrentReadingHeader(
         reading: GlucoseReading?,
+        is24Hour: Boolean,
         headerHeightDp: Float,
     ): LayoutElementBuilders.LayoutElement {
         val valueText = reading?.formattedValue(GlucoseUnit.MG_DL) ?: "--"
@@ -294,7 +334,7 @@ class GlumonTileService : TileService() {
         val valueFontSp = (headerHeightDp * 0.78f).coerceIn(26f, 34f)
 
         val rowBuilder = LayoutElementBuilders.Row.Builder()
-            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+            .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .addContent(
                 LayoutElementBuilders.Text.Builder()
                     .setText(valueText)
@@ -309,33 +349,41 @@ class GlumonTileService : TileService() {
             )
 
         if (reading != null) {
-            rowBuilder
+            val metaColumn = LayoutElementBuilders.Column.Builder()
+                .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
                 .addContent(
-                    LayoutElementBuilders.Spacer.Builder()
-                        .setWidth(DimensionBuilders.dp(4f))
-                        .build()
-                )
-                .addContent(
-                    LayoutElementBuilders.Text.Builder()
+                            LayoutElementBuilders . Text . Builder ()
                         .setText(GlucoseUnit.MG_DL.label)
                         .setFontStyle(
                             LayoutElementBuilders.FontStyle.Builder()
-                                .setSize(DimensionBuilders.sp(11f))
+                                .setSize(DimensionBuilders.sp(10f))
                                 .setWeight(LayoutElementBuilders.FONT_WEIGHT_MEDIUM)
                                 .setColor(ColorBuilders.argb(COLOR_TEXT_SECONDARY))
                                 .build()
                         )
-                        .setModifiers(
-                            ModifiersBuilders.Modifiers.Builder()
-                                .setPadding(
-                                    ModifiersBuilders.Padding.Builder()
-                                        .setBottom(DimensionBuilders.dp(4f))
-                                        .build()
-                                )
+                        .build()
+                )
+                .addContent(
+                    LayoutElementBuilders.Text.Builder()
+                        .setText(reading.formattedTime(use24Hour = is24Hour))
+                        .setFontStyle(
+                            LayoutElementBuilders.FontStyle.Builder()
+                                .setSize(DimensionBuilders.sp(11f))
+                                .setWeight(LayoutElementBuilders.FONT_WEIGHT_MEDIUM)
+                                .setColor(ColorBuilders.argb(COLOR_TEXT_PRIMARY))
                                 .build()
                         )
                         .build()
                 )
+                .build()
+
+            rowBuilder
+                .addContent(
+                    LayoutElementBuilders.Spacer.Builder()
+                        .setWidth(DimensionBuilders.dp(5f))
+                        .build()
+                )
+                .addContent(metaColumn)
         }
 
         return LayoutElementBuilders.Box.Builder()
@@ -343,6 +391,51 @@ class GlumonTileService : TileService() {
             .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .addContent(rowBuilder.build())
+            .build()
+    }
+
+    private fun buildReadingAgeText(
+        readingTimestampMillis: Long,
+        nowMillis: Long,
+    ): LayoutElementBuilders.LayoutElement {
+        val staticAgeText = GlumonTileSpec.formatAgeMinutes(nowMillis - readingTimestampMillis)
+        val readingInstant = DynamicBuilders.DynamicInstant.withSecondsPrecision(
+            Instant.ofEpochMilli(readingTimestampMillis)
+        )
+        val elapsedMinutes = readingInstant
+            .durationUntil(DynamicBuilders.DynamicInstant.platformTimeWithSecondsPrecision())
+            .toIntMinutes()
+        val clampedMinutes = DynamicBuilders.DynamicInt32
+            .onCondition(elapsedMinutes.lt(0))
+            .use(0)
+            .elseUse(elapsedMinutes)
+        val minutesAgeText = clampedMinutes
+            .format()
+            .concat(DynamicBuilders.DynamicString.constant(" min ago"))
+        val dynamicAgeText = DynamicBuilders.DynamicString
+            .onCondition(clampedMinutes.eq(0))
+            .use("Just now")
+            .elseUse(minutesAgeText)
+
+        val ageStringProp = TypeBuilders.StringProp.Builder(staticAgeText)
+            .setDynamicValue(dynamicAgeText)
+            .build()
+        val layoutConstraint = TypeBuilders.StringLayoutConstraint.Builder("999 min ago")
+            .setAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
+            .build()
+
+        return LayoutElementBuilders.Text.Builder()
+            .setText(ageStringProp)
+            .setLayoutConstraintsForDynamicText(layoutConstraint)
+            .setMaxLines(1)
+            .setFontStyle(
+                LayoutElementBuilders.FontStyle.Builder()
+                    .setSize(DimensionBuilders.sp(13f))
+                    .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
+                    .setLetterSpacing(DimensionBuilders.em(0.06f))
+                    .setColor(ColorBuilders.argb(COLOR_TEXT_SECONDARY))
+                    .build()
+            )
             .build()
     }
 
@@ -432,6 +525,7 @@ class GlumonTileService : TileService() {
         private const val COLOR_IN_RANGE = 0xFF34D399.toInt()
         private const val COLOR_HIGH = 0xFFFBBF24.toInt()
         private const val COLOR_LOW = 0xFFF87171.toInt()
+        private const val COLOR_TEXT_PRIMARY = 0xFFF8FAFC.toInt()
         private const val COLOR_TEXT_SECONDARY = 0xFF94A3B8.toInt()
         private const val COLOR_GRAPH_PLACEHOLDER_BG = 0xFF111824.toInt()
         private const val COLOR_GRAPH_PLACEHOLDER_BORDER = 0xFF334155.toInt()

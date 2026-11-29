@@ -11,8 +11,8 @@ Native Android Wear OS app built with **Kotlin** and **Jetpack Compose for Wear 
 - **Always-On / Ambient Mode (`AmbientLifecycleObserver`)**:
   - Registers `AmbientLifecycleObserver` in `MainActivity` (with `WAKE_LOCK`) so Wear OS keeps the screen sharp and unblurred in ambient mode, dims elements cleanly for OLED displays with gentle burn-in shifting, and refreshes the 11-minute staleness check on `onUpdateAmbient()`.
 - **Wear OS Tile (`GlumonTileService`)**:
-  - Displays the current glucose reading and 320×200 graph image directly in the Wear OS tile carousel, automatically switching the reading to `--` after 11 minutes without a companion update while keeping the graph visible.
-  - Refreshes automatically when new companion data arrives, and opens the main app (`MainActivity`) when tapped.
+  - Displays the current glucose reading (with its timestamp), the 320×200 graph image, and a live age string (e.g. `3 min ago`) below the graph directly in the Wear OS tile carousel, automatically switching the reading to `--` after 11 minutes without a companion update while keeping the graph visible.
+  - Refreshes automatically when new companion data arrives, and opens the main app (`MainActivity`) scrolled to the top when tapped.
 - **Single-Screen Glanceable Layout**:
   - Displays the **current glucose reading** at the top (color-coded for `Low` / `In Range` / `High`; tap to toggle between `mg/dL` and `mmol/L`).
   - Displays the **320×200 px 12-hour glucose graph image** directly beneath the current reading, sized to fill as much of the watch screen as possible while keeping all four corners completely visible on round and rectangular displays.
@@ -24,6 +24,7 @@ Send updates every 5 minutes from the phone companion app using `Wearable.getDat
 | Key | Type | Description |
 | --- | --- | --- |
 | `current_value_mg_dl` | `Int` | Current glucose value in `mg/dL` |
+| `current_timestamp_millis` | `Long` | Epoch ms of the current glucose reading |
 | `sent_timestamp_millis` | `Long` | Epoch ms when sent (ensures every 5-minute update triggers `DATA_CHANGED`) |
 | `graph_image` | `Asset` | Encoded 320×200 px graph image bytes (PNG/JPEG/WebP via `Asset.createFromBytes`) |
 | `readings` | `ArrayList<DataMap>` | Past 12 hours of readings; each `DataMap` has `value_mg_dl` (`Int`) and `timestamp_millis` (`Long`). *(Alternatively, parallel `readings_values_mg_dl` (`ArrayList<Int>`) + `readings_timestamps_millis` (`LongArray`) are also supported.)* |

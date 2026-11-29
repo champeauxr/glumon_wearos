@@ -65,6 +65,7 @@ data class GlucoseReading(
  */
 data class GlucoseWatchState(
     val currentValueMgDl: Int? = null,
+    val currentTimestampMillis: Long? = null,
     val readings: List<GlucoseReading> = emptyList(),
     val graphImageBytes: ByteArray? = null,
     val receivedAtMillis: Long? = null,
@@ -79,7 +80,8 @@ data class GlucoseWatchState(
     fun displayedCurrentReading(nowMillis: Long): GlucoseReading? {
         val value = currentValueMgDl ?: return null
         if (isCurrentValueStale(nowMillis)) return null
-        val timestamp = readings.firstOrNull()?.timestampMillis
+        val timestamp = currentTimestampMillis
+            ?: readings.firstOrNull()?.timestampMillis
             ?: sentTimestampMillis
             ?: receivedAtMillis
             ?: nowMillis
@@ -100,6 +102,7 @@ data class GlucoseWatchState(
         if (this === other) return true
         if (other !is GlucoseWatchState) return false
         return currentValueMgDl == other.currentValueMgDl &&
+            currentTimestampMillis == other.currentTimestampMillis &&
             readings == other.readings &&
             graphImageBytes.contentEquals(other.graphImageBytes) &&
             receivedAtMillis == other.receivedAtMillis &&
@@ -108,6 +111,7 @@ data class GlucoseWatchState(
 
     override fun hashCode(): Int {
         var result = currentValueMgDl ?: 0
+        result = 31 * result + (currentTimestampMillis?.hashCode() ?: 0)
         result = 31 * result + readings.hashCode()
         result = 31 * result + (graphImageBytes?.contentHashCode() ?: 0)
         result = 31 * result + (receivedAtMillis?.hashCode() ?: 0)

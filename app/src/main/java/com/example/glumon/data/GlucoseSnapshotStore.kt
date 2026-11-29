@@ -15,6 +15,7 @@ import java.io.File
  * The companion app sends updates every 5 minutes using `PutDataMapRequest.create(DATA_PATH)`:
  * - [KEY_CURRENT_VALUE_MG_DL]: `Int` — current glucose reading in mg/dL (optional if [KEY_READINGS]
  *   is non-empty, in which case the newest reading is used).
+ * - [KEY_CURRENT_TIMESTAMP_MILLIS]: `Long` — epoch milliseconds of the current glucose reading.
  * - [KEY_SENT_TIMESTAMP_MILLIS]: `Long` — epoch milliseconds when the companion sent this update
  *   (also ensures `DataClient` delivers every 5-minute update even when values are unchanged).
  * - [KEY_GRAPH_IMAGE]: `Asset` — encoded 320x200 px graph image bytes (PNG/JPEG/WebP).
@@ -28,6 +29,7 @@ object GlucoseDataContract {
     const val DATA_PATH: String = "/glumon/glucose_update"
 
     const val KEY_CURRENT_VALUE_MG_DL: String = "current_value_mg_dl"
+    const val KEY_CURRENT_TIMESTAMP_MILLIS: String = "current_timestamp_millis"
     const val KEY_SENT_TIMESTAMP_MILLIS: String = "sent_timestamp_millis"
     const val KEY_GRAPH_IMAGE: String = "graph_image"
 
@@ -87,7 +89,7 @@ class GlucoseSnapshotStore(private val directory: File) {
     }
 
     companion object {
-        private const val FORMAT_VERSION: Int = 2
+        private const val FORMAT_VERSION: Int = 3
         private const val METADATA_FILE_NAME: String = "glucose_snapshot.bin"
         private const val GRAPH_IMAGE_FILE_NAME: String = "glucose_graph.img"
 
@@ -98,6 +100,10 @@ class GlucoseSnapshotStore(private val directory: File) {
                 out.writeBoolean(state.currentValueMgDl != null)
                 if (state.currentValueMgDl != null) {
                     out.writeInt(state.currentValueMgDl)
+                }
+                out.writeBoolean(state.currentTimestampMillis != null)
+                if (state.currentTimestampMillis != null) {
+                    out.writeLong(state.currentTimestampMillis)
                 }
                 out.writeBoolean(state.receivedAtMillis != null)
                 if (state.receivedAtMillis != null) {
@@ -123,6 +129,7 @@ class GlucoseSnapshotStore(private val directory: File) {
                     return GlucoseWatchState()
                 }
                 val currentValue = if (input.readBoolean()) input.readInt() else null
+                val currentTimestamp = if (input.readBoolean()) input.readLong() else null
                 val receivedAt = if (input.readBoolean()) input.readLong() else null
                 val sentAt = if (input.readBoolean()) input.readLong() else null
                 val count = input.readInt().coerceIn(0, 2000)
@@ -139,6 +146,7 @@ class GlucoseSnapshotStore(private val directory: File) {
                 }
                 return GlucoseWatchState(
                     currentValueMgDl = currentValue,
+                    currentTimestampMillis = currentTimestamp,
                     readings = readings,
                     graphImageBytes = imageBytes,
                     receivedAtMillis = receivedAt,
